@@ -1,2 +1,8 @@
 .superpowers/
+build/
+build-host/
+build-assets/
+releases/
+sdkconfig
+sdkconfig.old
 
