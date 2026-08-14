@@ -1,2 +1,9 @@
-idf_component_register(INCLUDE_DIRS "include")
-
+idf_component_register(
+    SRCS
+        "${CMAKE_BINARY_DIR}/generated/answer_book_answers.c"
+        "src/answer_picker.c"
+        "src/audio_meter.c"
+        "src/session.c"
+    INCLUDE_DIRS
+        "include"
+        "${CMAKE_BINARY_DIR}/generated")
