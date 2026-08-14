@@ -5,4 +5,5 @@ build-assets/
 releases/
 sdkconfig
 sdkconfig.old
-
+__pycache__/
+*.pyc
