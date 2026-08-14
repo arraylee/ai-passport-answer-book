@@ -1,0 +1,15 @@
+{
+  "width": 240,
+  "height": 320,
+  "seed": 20260814,
+  "palette": {
+    "night": "#08072A",
+    "indigo": "#17145C",
+    "violet": "#5C45D6",
+    "blue": "#426DFF",
+    "gold": "#F5C968",
+    "gold_light": "#FFF0B0",
+    "paper": "#FFF7DF",
+    "error": "#8B365D"
+  }
+}

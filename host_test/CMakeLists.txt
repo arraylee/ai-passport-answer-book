@@ -39,3 +39,37 @@ target_include_directories(
 target_compile_options(
     test_answer_picker PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME answer_picker COMMAND test_answer_picker)
+
+add_executable(
+    test_board
+    test_board.c
+    ../components/platform/src/board.c)
+target_include_directories(
+    test_board PRIVATE ../components/platform/include)
+target_compile_options(
+    test_board PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME board COMMAND test_board)
+
+add_executable(
+    test_ui_layout
+    test_ui_layout.c
+    ../components/ui/src/ui_layout.c)
+target_include_directories(
+    test_ui_layout PRIVATE
+    ../components/core/include
+    ../components/ui/include)
+target_compile_options(
+    test_ui_layout PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME ui_layout COMMAND test_ui_layout)
+
+add_executable(
+    test_app_policy
+    test_app_policy.c
+    ../components/app/src/app_policy.c)
+target_include_directories(
+    test_app_policy PRIVATE
+    ../components/app/include
+    ../components/core/include)
+target_compile_options(
+    test_app_policy PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME app_policy COMMAND test_app_policy)

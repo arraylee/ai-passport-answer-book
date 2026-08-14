@@ -1,2 +1,6 @@
-idf_component_register(INCLUDE_DIRS "include" REQUIRES core platform ui)
-
+idf_component_register(
+    SRCS
+        "src/app.c"
+        "src/app_policy.c"
+    INCLUDE_DIRS "include"
+    REQUIRES core platform ui)

@@ -3,6 +3,7 @@ build/
 build-host/
 build-assets/
 releases/
+managed_components/
 sdkconfig
 sdkconfig.old
 __pycache__/
