@@ -1,7 +1,7 @@
 # Answer Book Dedicated Firmware Design
 
 Date: 2026-08-14
-Status: Ready for user review
+Status: Approved for implementation
 Target: FoloToy AI Passport hardware, ESP32-C3, 240 x 320 ST7789 display, three ADC buttons, ES8311 microphone
 
 ## 1. Product definition
@@ -21,7 +21,7 @@ The device boots directly into the Answer Book screen.
 The screen shows:
 
 - title: `答案之书`
-- instruction: `按住任意按键，在心里问一个问题`
+- instruction: `按住右侧任意按键`
 - a closed-book line illustration
 - a slow, subtle star and breathing-light animation
 
@@ -76,20 +76,19 @@ For a valid session, release starts a 900 ms page-turn sequence:
 
 The animation uses object position, width, clipping, and opacity. It does not scale or rotate an entire 240 x 320 layer, use shadows, or allocate a full-screen off-screen buffer. This keeps it safe for ESP32-C3 without PSRAM.
 
-The answer screen shows one centered answer in two or three lines, with a small ornamental star and `再次按住提问` at the bottom. Any button press-down immediately begins the next question.
+The answer screen shows one centered answer in two or three lines, with a small ornamental star and `按住右侧任意按键` at the bottom. Any button press-down immediately begins the next question.
 
 ## 3. Visual language
 
-The visual direction is mysterious and restrained rather than horror-themed:
+The approved visual direction is a lavish fantasy magic book rather than restrained minimalism or horror:
 
-- background: near-black indigo `#0B0814`;
-- secondary background: dark plum `#171021`;
-- primary accent: antique gold `#C9A766`;
-- page: warm parchment `#E9D9B3`;
-- page text: ink brown `#332719`;
-- error accent: muted burgundy `#8B3948`.
+- background: jewel indigo and violet, grounded by near-black navy;
+- primary accent: bright metallic gold and warm white highlights;
+- page: luminous ivory with gold edges;
+- page text: deep violet ink;
+- effects: starbursts, orbiting energy rings, floating answer cards, magic-circle microphone, and glowing sound bars.
 
-The screen uses thin celestial lines, sparse stars, a closed/open book silhouette, generous empty space, and slow motion. It avoids neon cyber styling, cartoon mascots, heavy gradients, glow effects, and large bitmap backgrounds.
+The screen uses a dimensional navy magic book, ornate gold title treatment, dense sparkling particles, luminous page edges, orbiting energy trails, and tarot-like floating cards. Complex lighting, dimensional book art, and metallic decoration are pre-rendered as flash-resident visual assets; live meter bars, progress, state copy, and answer text remain LVGL overlays. It avoids cyber UI and cartoon mascots while intentionally embracing rich gradients and glow effects.
 
 ## 4. Answer content pipeline
 
