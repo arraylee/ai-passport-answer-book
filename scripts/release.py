@@ -16,7 +16,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BUILD_DIR = PROJECT_ROOT / "build"
 RELEASE_DIR = PROJECT_ROOT / "releases"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PROTECTED_START = 0x356000
 PROTECTED_END = 0x35A000
 FLASH_FILES = (

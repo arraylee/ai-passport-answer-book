@@ -63,6 +63,18 @@ target_compile_options(
 add_test(NAME ui_layout COMMAND test_ui_layout)
 
 add_executable(
+    test_mic_effect
+    test_mic_effect.c
+    ../components/ui/src/ui_layout.c)
+target_include_directories(
+    test_mic_effect PRIVATE
+    ../components/core/include
+    ../components/ui/include)
+target_compile_options(
+    test_mic_effect PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME mic_effect COMMAND test_mic_effect)
+
+add_executable(
     test_app_policy
     test_app_policy.c
     ../components/app/src/app_policy.c)

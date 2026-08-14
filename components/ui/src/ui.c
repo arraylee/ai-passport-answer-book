@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 
-LV_FONT_DECLARE(lv_font_source_han_sans_sc_16_cjk);
+LV_FONT_DECLARE(lv_font_cn_16);
 
 typedef struct {
     lv_obj_t *background;
@@ -15,9 +15,9 @@ typedef struct {
     lv_obj_t *prompt;
     lv_obj_t *answer;
     lv_obj_t *error;
-    lv_obj_t *progress_track;
-    lv_obj_t *progress_fill;
-    lv_obj_t *meter[9];
+    lv_obj_t *mic_halo_outer;
+    lv_obj_t *mic_halo_inner;
+    lv_obj_t *mic_core;
     lv_obj_t *page_left;
     lv_obj_t *page_right;
     lv_obj_t *page_sweep;
@@ -32,7 +32,7 @@ static lv_obj_t *make_label(lv_obj_t *parent, ab_ui_rect_t rect)
     lv_obj_t *label = lv_label_create(parent);
     lv_obj_set_pos(label, rect.x, rect.y);
     lv_obj_set_size(label, rect.w, rect.h);
-    lv_obj_set_style_text_font(label, &lv_font_source_han_sans_sc_16_cjk, 0);
+    lv_obj_set_style_text_font(label, &lv_font_cn_16, 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(0xFFF0B0), 0);
     lv_obj_set_style_bg_opa(label, LV_OPA_TRANSP, 0);
@@ -49,6 +49,16 @@ static lv_obj_t *make_rect(lv_obj_t *parent, int x, int y, int w, int h, uint32_
     lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
     lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
     return object;
+}
+
+static lv_obj_t *make_ring(lv_obj_t *parent, uint32_t color, int width)
+{
+    lv_obj_t *ring = make_rect(parent, 120, 151, 1, 1, color);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(ring, width, 0);
+    lv_obj_set_style_border_color(ring, lv_color_hex(color), 0);
+    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+    return ring;
 }
 
 static const lv_image_dsc_t *background_for(ab_state_t state)
@@ -123,28 +133,21 @@ bool ab_ui_init(void)
     lv_obj_set_pos(U.background, 0, 0);
     lv_image_set_src(U.background, &ab_asset_idle);
 
+    U.mic_halo_outer = make_ring(screen, 0xA88BFF, 3);
+    U.mic_halo_inner = make_ring(screen, 0xF5C968, 2);
+    U.mic_core = make_rect(screen, 106, 120, 28, 34, 0x6B4ED6);
+    lv_obj_set_style_radius(U.mic_core, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(U.mic_core, 3, 0);
+    lv_obj_set_style_border_color(U.mic_core, lv_color_hex(0xFFE8A6), 0);
+
     U.title = make_label(screen, layout.title);
-    U.status = make_label(screen, (ab_ui_rect_t){20, 210, 200, 28});
+    U.status = make_label(screen, (ab_ui_rect_t){20, 228, 200, 28});
     U.prompt = make_label(screen, layout.prompt);
     U.answer = make_label(screen, layout.answer);
     U.error = make_label(screen, layout.error);
     lv_obj_set_style_text_color(U.answer, lv_color_hex(0x352252), 0);
     lv_obj_set_style_text_color(U.error, lv_color_hex(0xFFF0B0), 0);
 
-    U.progress_track = make_rect(screen, layout.progress.x, layout.progress.y,
-        layout.progress.w, layout.progress.h, 0x2A2266);
-    U.progress_fill = make_rect(screen, layout.progress.x, layout.progress.y,
-        1, layout.progress.h, 0xF5C968);
-    const int gap = 7;
-    const int bar_w = 10;
-    const int total = layout.meter_bar_count * bar_w
-        + (layout.meter_bar_count - 1) * gap;
-    const int start_x = layout.meter.x + (layout.meter.w - total) / 2;
-    for (int index = 0; index < layout.meter_bar_count; ++index) {
-        U.meter[index] = make_rect(screen, start_x + index * (bar_w + gap),
-            layout.meter.y + layout.meter.h - 5, bar_w, 5, 0xF5C968);
-        lv_obj_set_style_radius(U.meter[index], 5, 0);
-    }
     U.page_left = make_rect(screen, 112, 104, 8, 116, 0xFFF1C8);
     U.page_right = make_rect(screen, 120, 104, 8, 116, 0xFFF7DF);
     U.page_sweep = make_rect(screen, 118, 99, 2, 126, 0xFFF4B5);
@@ -157,16 +160,25 @@ bool ab_ui_init(void)
     return true;
 }
 
-static void update_meter(uint16_t units)
+static void update_microphone(uint16_t units, uint64_t now_ms)
 {
-    if (units > 1000) units = 1000;
-    for (int index = 0; index < 9; ++index) {
-        const int distance = index < 4 ? 4 - index : index - 4;
-        int height = 5 + (int)units * (30 - distance * 4) / 1000;
-        if (height < 5) height = 5;
-        lv_obj_set_height(U.meter[index], height);
-        lv_obj_set_y(U.meter[index], 269 - height);
-    }
+    const uint16_t phase = (uint16_t)(now_ms % 1200u);
+    const uint16_t breath = phase < 600u ? phase / 15u : (1200u - phase) / 15u;
+    if (units < breath) units = breath;
+    const ab_ui_mic_effect_t effect = ab_ui_mic_effect(units);
+    const int outer = effect.halo_diameter;
+    const int inner = 58 + (outer - 58) * 2 / 3;
+    lv_obj_set_pos(U.mic_halo_outer, 120 - outer / 2, 151 - outer / 2);
+    lv_obj_set_size(U.mic_halo_outer, outer, outer);
+    lv_obj_set_style_border_opa(U.mic_halo_outer, effect.halo_opacity, 0);
+    lv_obj_set_pos(U.mic_halo_inner, 120 - inner / 2, 151 - inner / 2);
+    lv_obj_set_size(U.mic_halo_inner, inner, inner);
+    lv_obj_set_style_border_opa(
+        U.mic_halo_inner, (lv_opa_t)(100 + effect.halo_opacity / 2), 0);
+    lv_obj_set_size(U.mic_core, 28, effect.core_height);
+    lv_obj_set_pos(U.mic_core, 106, 137 - effect.core_height / 2);
+    lv_obj_set_style_bg_opa(
+        U.mic_core, (lv_opa_t)(130 + effect.halo_opacity / 2), 0);
 }
 
 void ab_ui_render(
@@ -188,9 +200,9 @@ void ab_ui_render(
     hide(U.prompt, false);
     hide(U.answer, true);
     hide(U.error, true);
-    hide(U.progress_track, true);
-    hide(U.progress_fill, true);
-    for (int index = 0; index < 9; ++index) hide(U.meter[index], true);
+    hide(U.mic_halo_outer, session.state != AB_STATE_LISTENING);
+    hide(U.mic_halo_inner, session.state != AB_STATE_LISTENING);
+    hide(U.mic_core, session.state != AB_STATE_LISTENING);
     hide(U.page_left, session.state != AB_STATE_PAGE_TURN);
     hide(U.page_right, session.state != AB_STATE_PAGE_TURN);
     hide(U.page_sweep, session.state != AB_STATE_PAGE_TURN);
@@ -203,13 +215,7 @@ void ab_ui_render(
             lv_label_set_text(U.title, "说出你的问题");
             lv_label_set_text(U.status, "正在感应你的声音");
             hide(U.status, false);
-            hide(U.progress_track, false);
-            hide(U.progress_fill, false);
-            for (int index = 0; index < 9; ++index) hide(U.meter[index], false);
-            update_meter(meter_units);
-            uint64_t held = now_ms >= session.started_ms ? now_ms - session.started_ms : 0;
-            if (held > AB_MIN_HOLD_MS) held = AB_MIN_HOLD_MS;
-            lv_obj_set_width(U.progress_fill, (int)(held * 152u / AB_MIN_HOLD_MS));
+            update_microphone(meter_units, now_ms);
             break;
         }
         case AB_STATE_PAGE_TURN:
@@ -234,4 +240,3 @@ void ab_ui_render(
             break;
     }
 }
-

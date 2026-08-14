@@ -5,11 +5,18 @@ ab_ui_layout_t ab_ui_layout(void)
     return (ab_ui_layout_t){
         .title = { .x = 16, .y = 20, .w = 208, .h = 44 },
         .prompt = { .x = 24, .y = 282, .w = 192, .h = 24 },
-        .meter = { .x = 44, .y = 235, .w = 152, .h = 34 },
-        .progress = { .x = 44, .y = 273, .w = 152, .h = 4 },
-        .answer = { .x = 48, .y = 130, .w = 144, .h = 78 },
+        .answer = { .x = 40, .y = 116, .w = 160, .h = 104 },
         .error = { .x = 48, .y = 165, .w = 144, .h = 52 },
-        .meter_bar_count = 9,
+    };
+}
+
+ab_ui_mic_effect_t ab_ui_mic_effect(uint16_t meter_units)
+{
+    if (meter_units > 1000) meter_units = 1000;
+    return (ab_ui_mic_effect_t){
+        .core_height = (uint16_t)(34 + meter_units * 24u / 1000u),
+        .halo_diameter = (uint16_t)(82 + meter_units * 62u / 1000u),
+        .halo_opacity = (uint8_t)(52 + meter_units * 168u / 1000u),
     };
 }
 

@@ -36,9 +36,11 @@ esptool.py --chip esp32c3 -p PORT -b 460800 \
 - Boot reaches the jewel-blue Answer Book idle screen.
 - Idle and answer screens both read `按住右侧任意按键`.
 - Each of the three right-side buttons starts listening while held.
-- The microphone symbol and nine level bars respond to speaking.
+- The microphone body and purple-gold halos visibly strengthen with speaking volume.
+- No progress bar or separate level bars appear on the listening screen.
 - Releasing before 2.0 seconds shows `你的问题太短了 / 请按住重试`.
 - Holding at least 2.0 seconds but staying below the voice threshold shows the same retry state.
 - A valid question triggers the page-turn animation, then reveals one answer.
 - Five consecutive valid questions do not immediately repeat an answer.
 - The device remains fully offline and still boots correctly after a power cycle.
+- With no button activity, the backlight turns off after 60 seconds; the next press only wakes it.

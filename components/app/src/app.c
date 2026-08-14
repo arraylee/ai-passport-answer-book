@@ -28,6 +28,9 @@ static atomic_uint s_microphone_failed_generation;
 static atomic_uint s_meter_units;
 static TaskHandle_t s_microphone_task;
 static const char *s_answer;
+static bool s_screen_awake;
+static bool s_ignore_wake_release;
+static uint64_t s_last_activity_ms;
 
 static void meter_reset(void)
 {
@@ -118,6 +121,18 @@ static void finish_question(uint8_t button, uint64_t now_ms)
 
 static void process_button(ab_button_event_t event, uint64_t now_ms)
 {
+    s_last_activity_ms = now_ms;
+    if (ab_app_consume_wake_press(
+            s_screen_awake, event.action == AB_BUTTON_PRESS)) {
+        s_screen_awake = true;
+        s_ignore_wake_release = true;
+        ab_platform_set_backlight(88);
+        return;
+    }
+    if (event.action == AB_BUTTON_RELEASE && s_ignore_wake_release) {
+        s_ignore_wake_release = false;
+        return;
+    }
     if (event.action == AB_BUTTON_PRESS) start_question(event.index, now_ms);
     else finish_question(event.index, now_ms);
 }
@@ -164,7 +179,11 @@ void answer_book_app_run(void)
         ESP_LOGE(TAG, "UI initialization failed");
         for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
     }
-    render(ab_platform_now_ms());
+    const uint64_t started_ms = ab_platform_now_ms();
+    s_screen_awake = true;
+    s_ignore_wake_release = false;
+    s_last_activity_ms = started_ms;
+    render(started_ms);
 
     uint32_t rendered_revision = 0;
     uint8_t rendered_bucket = 255;
@@ -182,6 +201,11 @@ void answer_book_app_run(void)
         }
         ab_session_tick(&s_session, now_ms);
         const ab_session_view_t view = ab_session_view(&s_session);
+        if (s_screen_awake
+            && ab_app_should_sleep(s_last_activity_ms, now_ms, view.state)) {
+            ab_platform_set_backlight(0);
+            s_screen_awake = false;
+        }
         const uint8_t bucket = (uint8_t)(atomic_load(&s_meter_units) / 100u);
         const bool cadence = view.state == AB_STATE_LISTENING
             && now_ms - last_render_ms >= 33;

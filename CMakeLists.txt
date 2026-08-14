@@ -6,7 +6,7 @@ set(EXTRA_COMPONENT_DIRS
     components/platform
     components/ui)
 
-set(PROJECT_VER "0.1.0")
+set(PROJECT_VER "0.1.1")
 
 if(EXISTS "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3")
     set(AB_PYTHON "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3")

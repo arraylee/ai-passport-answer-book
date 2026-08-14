@@ -33,6 +33,11 @@ is held for at least 2.0 seconds and speech is detected for at least 300 ms abov
 `-42 dBFS`; this is a practical digital microphone threshold, not an acoustic SPL
 measurement. It can be tuned after the first hardware listening test.
 
+The listening screen uses the measured level to animate the microphone body and
+purple-gold halos; it intentionally has no progress bar. After 60 seconds without
+button activity, the backlight turns off. The next button press only wakes the
+screen, so a wake-up tap cannot accidentally create a too-short question.
+
 ## Release package
 
 After a successful build, create a checksummed package without opening a serial
