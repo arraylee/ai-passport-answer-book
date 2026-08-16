@@ -38,6 +38,29 @@ purple-gold halos; it intentionally has no progress bar. After 60 seconds withou
 button activity, the backlight turns off. The next button press only wakes the
 screen, so a wake-up tap cannot accidentally create a too-short question.
 
+## Visual text assets
+
+All visible Chinese copy is rendered as native-resolution bitmap artwork instead
+of a runtime device font. Fixed screen copy is composited into the six 240x320
+backgrounds, while every answer has its own 160x104 indexed image. This keeps the
+large gold serif treatment crisp and removes the old generic 16 px Chinese font.
+
+The committed PNG files are sufficient for a normal firmware build. To regenerate
+them after changing copy or answers, install Source Han Serif SC and Source Han
+Sans SC, then run:
+
+```bash
+python3 tools/render_text_art.py \
+  --answers assets/source/answers.txt \
+  --output assets/source/text_art \
+  --serif-heavy /path/to/SourceHanSerifSC-Heavy.otf \
+  --serif-semibold /path/to/SourceHanSerifSC-SemiBold.otf \
+  --sans /path/to/SourceHanSansSC-Medium.otf
+```
+
+The generated manifest binds the PNG set to the exact answer corpus. A build fails
+if the text file and answer artwork no longer match.
+
 ## Release package
 
 After a successful build, create a checksummed package without opening a serial
@@ -53,6 +76,6 @@ ends well before the protected `cardid` region.
 
 ## Answer corpus
 
-Development answers live in `assets/source/answers.txt`. Replace that UTF-8 file
-with the final licensed or user-provided corpus and rebuild; duplicate, empty, or
-overlong lines fail generation instead of reaching the device.
+The 24 answers live in `assets/source/answers.txt`. After editing that UTF-8 file,
+regenerate the text artwork before building. Duplicate, empty, overlong, or stale
+answer sets fail generation instead of reaching the device.

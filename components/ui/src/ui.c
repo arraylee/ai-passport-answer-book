@@ -4,17 +4,9 @@
 #include "answer_book/ui_layout.h"
 #include "lvgl.h"
 
-#include <stddef.h>
-
-LV_FONT_DECLARE(lv_font_cn_16);
-
 typedef struct {
     lv_obj_t *background;
-    lv_obj_t *title;
-    lv_obj_t *status;
-    lv_obj_t *prompt;
     lv_obj_t *answer;
-    lv_obj_t *error;
     lv_obj_t *mic_halo_outer;
     lv_obj_t *mic_halo_inner;
     lv_obj_t *mic_core;
@@ -22,22 +14,9 @@ typedef struct {
     lv_obj_t *page_right;
     lv_obj_t *page_sweep;
     uint32_t revision;
-    ab_state_t state;
 } ui_state_t;
 
 static ui_state_t U;
-
-static lv_obj_t *make_label(lv_obj_t *parent, ab_ui_rect_t rect)
-{
-    lv_obj_t *label = lv_label_create(parent);
-    lv_obj_set_pos(label, rect.x, rect.y);
-    lv_obj_set_size(label, rect.w, rect.h);
-    lv_obj_set_style_text_font(label, &lv_font_cn_16, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(0xFFF0B0), 0);
-    lv_obj_set_style_bg_opa(label, LV_OPA_TRANSP, 0);
-    return label;
-}
 
 static lv_obj_t *make_rect(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color)
 {
@@ -122,7 +101,7 @@ static void start_page_turn(void)
 
 bool ab_ui_init(void)
 {
-    const ab_ui_layout_t layout = ab_ui_layout();
+    const ab_ui_rect_t answer_frame = ab_ui_answer_frame();
     lv_obj_t *screen = lv_screen_active();
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(screen, lv_color_hex(0x08072A), 0);
@@ -133,20 +112,17 @@ bool ab_ui_init(void)
     lv_obj_set_pos(U.background, 0, 0);
     lv_image_set_src(U.background, &ab_asset_idle);
 
+    U.answer = lv_image_create(screen);
+    lv_obj_set_pos(U.answer, answer_frame.x, answer_frame.y);
+    lv_image_set_src(U.answer, ab_answer_images[0]);
+    lv_obj_add_flag(U.answer, LV_OBJ_FLAG_HIDDEN);
+
     U.mic_halo_outer = make_ring(screen, 0xA88BFF, 3);
     U.mic_halo_inner = make_ring(screen, 0xF5C968, 2);
     U.mic_core = make_rect(screen, 106, 120, 28, 34, 0x6B4ED6);
     lv_obj_set_style_radius(U.mic_core, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(U.mic_core, 3, 0);
     lv_obj_set_style_border_color(U.mic_core, lv_color_hex(0xFFE8A6), 0);
-
-    U.title = make_label(screen, layout.title);
-    U.status = make_label(screen, (ab_ui_rect_t){20, 228, 200, 28});
-    U.prompt = make_label(screen, layout.prompt);
-    U.answer = make_label(screen, layout.answer);
-    U.error = make_label(screen, layout.error);
-    lv_obj_set_style_text_color(U.answer, lv_color_hex(0x352252), 0);
-    lv_obj_set_style_text_color(U.error, lv_color_hex(0xFFF0B0), 0);
 
     U.page_left = make_rect(screen, 112, 104, 8, 116, 0xFFF1C8);
     U.page_right = make_rect(screen, 120, 104, 8, 116, 0xFFF7DF);
@@ -156,7 +132,6 @@ bool ab_ui_init(void)
     lv_obj_set_style_border_width(U.page_right, 1, 0);
     lv_obj_set_style_border_color(U.page_right, lv_color_hex(0xF5C968), 0);
     U.revision = 0;
-    U.state = AB_STATE_IDLE;
     return true;
 }
 
@@ -184,22 +159,15 @@ static void update_microphone(uint16_t units, uint64_t now_ms)
 void ab_ui_render(
     ab_session_view_t session,
     uint16_t meter_units,
-    const char *answer,
     uint64_t now_ms)
 {
     const bool state_changed = session.revision != U.revision;
     if (state_changed) {
         U.revision = session.revision;
-        U.state = session.state;
         lv_image_set_src(U.background, background_for(session.state));
         if (session.state == AB_STATE_PAGE_TURN) start_page_turn();
     }
-    lv_label_set_text(U.prompt, ab_ui_prompt_for_state(session.state));
-    hide(U.title, false);
-    hide(U.status, true);
-    hide(U.prompt, false);
     hide(U.answer, true);
-    hide(U.error, true);
     hide(U.mic_halo_outer, session.state != AB_STATE_LISTENING);
     hide(U.mic_halo_inner, session.state != AB_STATE_LISTENING);
     hide(U.mic_core, session.state != AB_STATE_LISTENING);
@@ -208,33 +176,15 @@ void ab_ui_render(
     hide(U.page_sweep, session.state != AB_STATE_PAGE_TURN);
 
     switch (session.state) {
-        case AB_STATE_IDLE:
-            lv_label_set_text(U.title, "答案之书");
-            break;
         case AB_STATE_LISTENING: {
-            lv_label_set_text(U.title, "说出你的问题");
-            lv_label_set_text(U.status, "正在感应你的声音");
-            hide(U.status, false);
             update_microphone(meter_units, now_ms);
             break;
         }
-        case AB_STATE_PAGE_TURN:
-            lv_label_set_text(U.title, "答案正在显现");
-            break;
         case AB_STATE_ANSWER:
-            lv_label_set_text(U.title, "答案是");
-            lv_label_set_text(U.answer, answer == NULL ? "" : answer);
-            hide(U.answer, false);
-            break;
-        case AB_STATE_TOO_SHORT:
-            lv_label_set_text(U.title, "再试一次");
-            lv_label_set_text(U.error, "你的问题太短了");
-            hide(U.error, false);
-            break;
-        case AB_STATE_MIC_ERROR:
-            lv_label_set_text(U.title, "暂时无法聆听");
-            lv_label_set_text(U.error, "麦克风没有准备好");
-            hide(U.error, false);
+            if (session.answer_index < AB_ANSWER_IMAGE_COUNT) {
+                lv_image_set_src(U.answer, ab_answer_images[session.answer_index]);
+                hide(U.answer, false);
+            }
             break;
         default:
             break;

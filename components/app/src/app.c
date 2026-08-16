@@ -27,7 +27,6 @@ static atomic_uint s_microphone_generation;
 static atomic_uint s_microphone_failed_generation;
 static atomic_uint s_meter_units;
 static TaskHandle_t s_microphone_task;
-static const char *s_answer;
 static bool s_screen_awake;
 static bool s_ignore_wake_release;
 static uint64_t s_last_activity_ms;
@@ -110,7 +109,6 @@ static void finish_question(uint8_t button, uint64_t now_ms)
         ab_session_audio_error(&s_session, now_ms);
         return;
     }
-    s_answer = AB_ANSWERS[index];
     ab_session_set_answer(&s_session, index);
     ESP_LOGI(TAG, "question accepted held=%llums voiced=%lums peak=%ld answer=%u",
         (unsigned long long)(now_ms - ab_session_view(&s_session).started_ms),
@@ -143,7 +141,6 @@ static void render(uint64_t now_ms)
     ab_ui_render(
         ab_session_view(&s_session),
         (uint16_t)atomic_load(&s_meter_units),
-        s_answer,
         now_ms);
     ab_platform_lvgl_unlock();
 }
@@ -157,8 +154,6 @@ void answer_book_app_run(void)
     ab_session_init(&s_session);
     ab_audio_meter_reset(&s_meter);
     ab_answer_picker_init(&s_picker);
-    s_answer = AB_ANSWERS[0];
-
     if (!ab_platform_init()) {
         ESP_LOGE(TAG, "hardware initialization failed");
         for (;;) vTaskDelay(pdMS_TO_TICKS(1000));

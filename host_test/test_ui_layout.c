@@ -2,7 +2,6 @@
 
 #include <assert.h>
 #include <stdio.h>
-#include <string.h>
 
 static void assert_inside(ab_ui_rect_t rect)
 {
@@ -14,15 +13,12 @@ static void assert_inside(ab_ui_rect_t rect)
 
 int main(void)
 {
-    const ab_ui_layout_t layout = ab_ui_layout();
-    assert_inside(layout.title);
-    assert_inside(layout.prompt);
-    assert_inside(layout.answer);
-    assert_inside(layout.error);
-    assert(layout.answer.h >= 96);
-    assert(strcmp(ab_ui_prompt_for_state(AB_STATE_IDLE), "按住右侧任意按键") == 0);
-    assert(strcmp(ab_ui_prompt_for_state(AB_STATE_ANSWER), "按住右侧任意按键") == 0);
-    assert(strcmp(ab_ui_prompt_for_state(AB_STATE_LISTENING), "请继续按住，不要松开") == 0);
+    const ab_ui_rect_t answer = ab_ui_answer_frame();
+    assert_inside(answer);
+    assert(answer.x == 40);
+    assert(answer.y == 116);
+    assert(answer.w == 160);
+    assert(answer.h == 104);
     puts("UI layout tests passed");
     return 0;
 }

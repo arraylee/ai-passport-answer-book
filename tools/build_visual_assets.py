@@ -11,7 +11,10 @@ import random
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from build_answers import load_answers
+
 STATE_NAMES = ("idle", "listening", "page_turn", "answer", "too_short", "mic_error")
+TEXT_ART_DIR = pathlib.Path(__file__).resolve().parents[1] / "assets/source/text_art"
 
 
 def color(value: str) -> tuple[int, int, int]:
@@ -220,6 +223,16 @@ def render_all(style: dict) -> dict[str, Image.Image]:
     add_stars(mic_error, seed + 9, 24)
     draw_error_panel(mic_error, True)
     images["mic_error"] = mic_error
+    for name, image in tuple(images.items()):
+        overlay_path = TEXT_ART_DIR / f"{name}.png"
+        if not overlay_path.is_file():
+            raise FileNotFoundError(f"missing fixed text artwork: {overlay_path}")
+        with Image.open(overlay_path) as overlay:
+            if overlay.mode != "RGBA" or overlay.size != image.size:
+                raise ValueError(f"invalid fixed text artwork: {overlay_path}")
+            images[name] = Image.alpha_composite(
+                image.convert("RGBA"), overlay
+            ).convert("RGB")
     return images
 
 
@@ -233,7 +246,54 @@ def to_rgb565(image: Image.Image) -> bytes:
     return bytes(output)
 
 
-def render_c(images: dict[str, Image.Image]) -> tuple[str, str]:
+def to_i4(image: Image.Image) -> bytes:
+    """Encode an even-width RGB image as an LVGL-native I4 palette image."""
+    if image.width <= 0 or image.height <= 0 or image.width % 2:
+        raise ValueError("I4 image dimensions must be positive and width must be even")
+    quantized = image.convert("RGB").quantize(
+        colors=16,
+        method=Image.Quantize.MAXCOVERAGE,
+        dither=Image.Dither.NONE,
+    )
+    palette_values = quantized.getpalette()[: 16 * 3]
+    palette = bytearray()
+    for index in range(16):
+        offset = index * 3
+        red, green, blue = palette_values[offset : offset + 3]
+        palette.extend((blue, green, red, 0xFF))
+    indices = quantized.tobytes()
+    packed = bytearray()
+    for index in range(0, len(indices), 2):
+        packed.append((indices[index] << 4) | indices[index + 1])
+    return bytes(palette + packed)
+
+
+def load_answer_art(path: pathlib.Path, answers: list[str]) -> list[Image.Image]:
+    manifest_path = path.parent / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"missing text artwork manifest: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("answers") != answers:
+        raise ValueError("answer text artwork does not match the answer corpus")
+    images: list[Image.Image] = []
+    for index in range(len(answers)):
+        source = path / f"{index:02d}.png"
+        if not source.is_file():
+            raise FileNotFoundError(f"missing answer text artwork: {source}")
+        with Image.open(source) as image:
+            if image.mode != "RGB" or image.size != (160, 104):
+                raise ValueError(f"invalid answer text artwork: {source}")
+            images.append(image.copy())
+    extras = sorted(path.glob("*.png"))[len(answers):]
+    if extras:
+        raise ValueError(f"unexpected answer text artwork: {extras[0]}")
+    return images
+
+
+def render_c(
+    images: dict[str, Image.Image],
+    answer_images: list[Image.Image],
+) -> tuple[str, str]:
     header_rows = ["#pragma once", "", '#include "lvgl.h"', ""]
     source_rows = ['#include "answer_book/ui_assets.h"', ""]
     for name in STATE_NAMES:
@@ -254,13 +314,51 @@ def render_c(images: dict[str, Image.Image]) -> tuple[str, str]:
             "};",
             "",
         ))
+    header_rows.extend((
+        "",
+        f"#define AB_ANSWER_IMAGE_COUNT {len(answer_images)}u",
+        "extern const lv_image_dsc_t *const ab_answer_images[AB_ANSWER_IMAGE_COUNT];",
+    ))
+    answer_symbols: list[str] = []
+    for index, image in enumerate(answer_images):
+        symbol = f"ab_answer_image_{index:02d}"
+        answer_symbols.append(symbol)
+        data = to_i4(image)
+        values = ",".join(f"0x{byte:02x}" for byte in data)
+        source_rows.extend((
+            f"static const uint8_t {symbol}_data[] __attribute__((aligned(4))) = {{{values}}};",
+            f"const lv_image_dsc_t {symbol} = {{",
+            "    .header.magic = LV_IMAGE_HEADER_MAGIC,",
+            "    .header.cf = LV_COLOR_FORMAT_I4,",
+            f"    .header.w = {image.width},",
+            f"    .header.h = {image.height},",
+            f"    .header.stride = {image.width // 2},",
+            f"    .data_size = sizeof({symbol}_data),",
+            f"    .data = {symbol}_data,",
+            "};",
+            "",
+        ))
+    rows = ",\n".join(f"    &{symbol}" for symbol in answer_symbols)
+    source_rows.extend((
+        "const lv_image_dsc_t *const ab_answer_images[AB_ANSWER_IMAGE_COUNT] = {",
+        rows,
+        "};",
+        "",
+    ))
     return "\n".join(header_rows) + "\n", "\n".join(source_rows)
 
 
-def write_contact_sheet(images: dict[str, Image.Image], path: pathlib.Path) -> None:
+def write_contact_sheet(
+    images: dict[str, Image.Image],
+    path: pathlib.Path,
+    answer_images: list[Image.Image] | None = None,
+) -> None:
     sheet = Image.new("RGB", (240 * 3, 320 * 2), (5, 5, 18))
     for index, name in enumerate(STATE_NAMES):
-        sheet.paste(images[name], ((index % 3) * 240, (index // 3) * 320))
+        image = images[name].copy()
+        if name == "answer" and answer_images:
+            image.paste(answer_images[0], (40, 116))
+        sheet.paste(image, ((index % 3) * 240, (index // 3) * 320))
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
 
@@ -270,14 +368,21 @@ def main() -> int:
     parser.add_argument("--style", type=pathlib.Path, required=True)
     parser.add_argument("--preview", type=pathlib.Path, required=True)
     parser.add_argument("--c-out", type=pathlib.Path, required=True)
+    parser.add_argument(
+        "--answers",
+        type=pathlib.Path,
+        default=pathlib.Path(__file__).resolve().parents[1] / "assets/source/answers.txt",
+    )
     args = parser.parse_args()
     images = render_all(load_style(args.style))
-    header, source = render_c(images)
+    answers = load_answers(args.answers)
+    answer_images = load_answer_art(TEXT_ART_DIR / "answers", answers)
+    header, source = render_c(images, answer_images)
     args.c_out.mkdir(parents=True, exist_ok=True)
     (args.c_out / "answer_book").mkdir(parents=True, exist_ok=True)
     (args.c_out / "answer_book/ui_assets.h").write_text(header, encoding="utf-8")
     (args.c_out / "ui_assets.c").write_text(source, encoding="utf-8")
-    write_contact_sheet(images, args.preview)
+    write_contact_sheet(images, args.preview, answer_images)
     return 0
 
 
