@@ -85,3 +85,23 @@ target_include_directories(
 target_compile_options(
     test_app_policy PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME app_policy COMMAND test_app_policy)
+
+add_executable(
+    test_resource_pack
+    test_resource_pack.c
+    ../components/assets/src/resource_pack.c)
+target_include_directories(
+    test_resource_pack PRIVATE ../components/assets/include)
+target_compile_options(
+    test_resource_pack PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME resource_pack COMMAND test_resource_pack)
+
+add_executable(
+    test_asset_policy
+    test_asset_policy.c
+    ../components/assets/src/asset_policy.c)
+target_include_directories(
+    test_asset_policy PRIVATE ../components/assets/include)
+target_compile_options(
+    test_asset_policy PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME asset_policy COMMAND test_asset_policy)

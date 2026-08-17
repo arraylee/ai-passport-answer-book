@@ -3,4 +3,4 @@ idf_component_register(
         "src/app.c"
         "src/app_policy.c"
     INCLUDE_DIRS "include"
-    REQUIRES core platform ui)
+    REQUIRES assets core platform ui)

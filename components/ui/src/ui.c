@@ -1,8 +1,13 @@
 #include "answer_book/ui.h"
 
-#include "answer_book/ui_assets.h"
+#include "answer_book/assets.h"
 #include "answer_book/ui_layout.h"
 #include "lvgl.h"
+
+#include <string.h>
+
+#define AB_BACKGROUND_COUNT AB_BACKGROUND_RESOURCE_COUNT
+#define AB_ANSWER_IMAGE_COUNT AB_ANSWER_RESOURCE_COUNT
 
 typedef struct {
     lv_obj_t *background;
@@ -13,6 +18,9 @@ typedef struct {
     lv_obj_t *page_left;
     lv_obj_t *page_right;
     lv_obj_t *page_sweep;
+    lv_image_dsc_t backgrounds[AB_BACKGROUND_COUNT];
+    lv_image_dsc_t answers[AB_ANSWER_IMAGE_COUNT];
+    bool assets_ready;
     uint32_t revision;
 } ui_state_t;
 
@@ -43,14 +51,45 @@ static lv_obj_t *make_ring(lv_obj_t *parent, uint32_t color, int width)
 static const lv_image_dsc_t *background_for(ab_state_t state)
 {
     switch (state) {
-        case AB_STATE_LISTENING: return &ab_asset_listening;
-        case AB_STATE_PAGE_TURN: return &ab_asset_page_turn;
-        case AB_STATE_ANSWER: return &ab_asset_answer;
-        case AB_STATE_TOO_SHORT: return &ab_asset_too_short;
-        case AB_STATE_MIC_ERROR: return &ab_asset_mic_error;
+        case AB_STATE_LISTENING: return &U.backgrounds[1];
+        case AB_STATE_PAGE_TURN: return &U.backgrounds[2];
+        case AB_STATE_ANSWER: return &U.backgrounds[3];
+        case AB_STATE_TOO_SHORT: return &U.backgrounds[4];
+        case AB_STATE_MIC_ERROR: return &U.backgrounds[5];
         case AB_STATE_IDLE:
-        default: return &ab_asset_idle;
+        default: return &U.backgrounds[0];
     }
+}
+
+static bool load_descriptor(
+    ab_resource_type_t type,
+    uint16_t id,
+    lv_image_dsc_t *descriptor)
+{
+    ab_resource_view_t view;
+    if (!ab_assets_get(type, id, &view)) return false;
+    memset(descriptor, 0, sizeof(*descriptor));
+    descriptor->header.magic = LV_IMAGE_HEADER_MAGIC;
+    descriptor->header.cf = view.pixel_format == AB_PIXEL_RGB565
+        ? LV_COLOR_FORMAT_RGB565 : LV_COLOR_FORMAT_I4;
+    descriptor->header.w = view.width;
+    descriptor->header.h = view.height;
+    descriptor->header.stride = view.stride;
+    descriptor->data_size = view.data_size;
+    descriptor->data = view.data;
+    return true;
+}
+
+static bool load_descriptors(void)
+{
+    if (!ab_assets_ready()) return false;
+    for (uint16_t index = 0; index < AB_BACKGROUND_COUNT; ++index) {
+        if (!load_descriptor(AB_RESOURCE_BACKGROUND, index, &U.backgrounds[index])) return false;
+    }
+    for (uint16_t index = 0; index < AB_ANSWER_IMAGE_COUNT; ++index) {
+        if (!load_descriptor(AB_RESOURCE_ANSWER, index, &U.answers[index])) return false;
+    }
+    return true;
 }
 
 static void hide(lv_obj_t *object, bool hidden)
@@ -108,13 +147,23 @@ bool ab_ui_init(void)
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(screen, 0, 0);
 
+    U.assets_ready = load_descriptors();
+    if (!U.assets_ready) {
+        lv_obj_t *label = lv_label_create(screen);
+        lv_label_set_text(label, "ASSET ERROR");
+        lv_obj_set_style_text_color(label, lv_color_hex(0xFFE8A6), 0);
+        lv_obj_set_style_text_font(label, &lv_font_montserrat_28, 0);
+        lv_obj_center(label);
+        return false;
+    }
+
     U.background = lv_image_create(screen);
     lv_obj_set_pos(U.background, 0, 0);
-    lv_image_set_src(U.background, &ab_asset_idle);
+    lv_image_set_src(U.background, &U.backgrounds[0]);
 
     U.answer = lv_image_create(screen);
     lv_obj_set_pos(U.answer, answer_frame.x, answer_frame.y);
-    lv_image_set_src(U.answer, ab_answer_images[0]);
+    lv_image_set_src(U.answer, &U.answers[0]);
     lv_obj_add_flag(U.answer, LV_OBJ_FLAG_HIDDEN);
 
     U.mic_halo_outer = make_ring(screen, 0xA88BFF, 3);
@@ -161,6 +210,7 @@ void ab_ui_render(
     uint16_t meter_units,
     uint64_t now_ms)
 {
+    if (!U.assets_ready) return;
     const bool state_changed = session.revision != U.revision;
     if (state_changed) {
         U.revision = session.revision;
@@ -182,7 +232,7 @@ void ab_ui_render(
         }
         case AB_STATE_ANSWER:
             if (session.answer_index < AB_ANSWER_IMAGE_COUNT) {
-                lv_image_set_src(U.answer, ab_answer_images[session.answer_index]);
+                lv_image_set_src(U.answer, &U.answers[session.answer_index]);
                 hide(U.answer, false);
             }
             break;

@@ -70,9 +70,20 @@ port or writing hardware:
 python3 scripts/release.py --no-build
 ```
 
-The package contains the bootloader, partition table, application image, manifest,
-and [hardware smoke-test checklist](docs/hardware-smoke-test.md). The flash layout
-ends well before the protected `cardid` region.
+Version 0.1.3 also produces
+`releases/answer-book-firmware-v0.1.3-esp32c3-web.bin`. Select this one file in
+the FoloToy landing-page Web Flasher and write it at address `0x0`. It contains
+the bootloader, partition table, application, and an ABRP resource seed. The
+seed is stored at `0x1b0000` inside unused factory-app space and is copied on
+first boot to the `answer_assets` partition at `0x360000`.
+The fixed seed address deliberately leaves about 1 MB of app-growth headroom;
+the release check prevents future application growth from crossing into it.
+
+The Web image is rejected during packaging unless it ends strictly before
+`0x356000`; it contains no byte from the protected identity range
+`0x356000..0x359fff`. The package also retains split images for development:
+bootloader at `0x0`, partition table at `0x8000`, application at `0x10000`, and
+resources at `0x360000`. Never use a full-chip erase.
 
 ## Answer corpus
 

@@ -19,8 +19,14 @@ protected `cardid` region at `0x356000..0x359fff`.
 
 ## 2. Flash after confirmation
 
-Write only the three release segments. Do not erase the chip and do not write any
-segment at or beyond `0x356000`.
+For the normal FoloToy landing-page flow, select only
+`answer-book-firmware-v0.1.3-esp32c3-web.bin` and write it at `0x0`. The file
+ends before `0x356000`; do not enable a full-chip erase.
+
+For command-line development, write the bootloader, partition table, and app
+below the identity region, then write only the resource pack at `0x360000`.
+Crossing the identity region with a sparse list of explicit segments is safe;
+never write or erase `0x356000..0x359fff` itself.
 
 ```bash
 esptool.py --chip esp32c3 -p PORT -b 460800 \
@@ -28,7 +34,8 @@ esptool.py --chip esp32c3 -p PORT -b 460800 \
   --flash_mode dio --flash_freq 80m --flash_size detect \
   0x0 bootloader.bin \
   0x8000 partition-table.bin \
-  0x10000 answer_book_firmware.bin
+  0x10000 answer_book_firmware.bin \
+  0x360000 answer_book_assets.bin
 ```
 
 ## 3. Acceptance checks

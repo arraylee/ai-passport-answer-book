@@ -2,6 +2,7 @@
 
 #include "answer_book/answer_picker.h"
 #include "answer_book/app_policy.h"
+#include "answer_book/assets.h"
 #include "answer_book/audio_meter.h"
 #include "answer_book/platform.h"
 #include "answer_book/session.h"
@@ -154,15 +155,11 @@ void answer_book_app_run(void)
     ab_session_init(&s_session);
     ab_audio_meter_reset(&s_meter);
     ab_answer_picker_init(&s_picker);
+    const bool assets_ready = ab_assets_init();
+    if (!assets_ready) ESP_LOGE(TAG, "visual resources unavailable");
     if (!ab_platform_init()) {
         ESP_LOGE(TAG, "hardware initialization failed");
         for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-    if (xTaskCreate(
-            microphone_task, "answer_mic", 4096, NULL, 5, &s_microphone_task)
-        != pdPASS) {
-        ESP_LOGE(TAG, "microphone task creation failed");
-        s_microphone_task = NULL;
     }
     if (!ab_platform_lvgl_lock(1000)) {
         ESP_LOGE(TAG, "LVGL lock failed during UI init");
@@ -173,6 +170,12 @@ void answer_book_app_run(void)
     if (!ui_ready) {
         ESP_LOGE(TAG, "UI initialization failed");
         for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    if (xTaskCreate(
+            microphone_task, "answer_mic", 4096, NULL, 5, &s_microphone_task)
+        != pdPASS) {
+        ESP_LOGE(TAG, "microphone task creation failed");
+        s_microphone_task = NULL;
     }
     const uint64_t started_ms = ab_platform_now_ms();
     s_screen_awake = true;
